@@ -21,7 +21,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { Card, CardBody, CardHeader, CardTitle } from "@/components/ui/Card";
 import { Button } from "@/components/ui/Button";
 import { Badge } from "@/components/ui/Badge";
-import { Input, Label, Select, FieldHint } from "@/components/ui/Field";
+import { Input, Label, FieldHint } from "@/components/ui/Field";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
 import { confirmDialog } from "@/components/ui/ConfirmDialog";
 import { showImageLightbox } from "@/components/ui/ImageLightbox";
@@ -543,21 +543,22 @@ export default function HistoryPage() {
   }
 
   async function handleAddSeri() {
-    if (!selected || !addSeriWarna || !addSeriImage) return;
+    const warna = addSeriWarna.trim();
+    if (!selected || !warna || !addSeriImage) return;
     setAddingSeri(true);
     try {
       const res = await fetch(`/api/generation-sets/${selected.id}/add-seri`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          seriEntries: [{ warna: addSeriWarna, image: addSeriImage }],
+          seriEntries: [{ warna, image: addSeriImage }],
         }),
       });
       const data = await res.json();
       if (!res.ok) {
         throw new Error(data?.error?.formErrors?.join(", ") || data?.error || "Gagal tambah warna seri");
       }
-      toast.success(`Warna "${addSeriWarna}" berhasil ditambahkan`);
+      toast.success(`Warna "${warna}" berhasil ditambahkan`);
       setAddSeriWarna("");
       setAddSeriImage(null);
       await refreshOne(selected.id);
@@ -1031,51 +1032,51 @@ export default function HistoryPage() {
                     );
                   })()}
 
-                  {availableSeriWarna.length > 0 && (
-                    <div className="mt-4 rounded-lg border border-border bg-surface-2 p-3">
-                      <p className="mb-2 text-xs font-medium text-text">+ Tambah Warna Seri</p>
-                      <p className="mb-3 text-xs text-text-faint">
-                        Reuse foto warna utama, pose, model &amp; background set ini — cukup
-                        upload 1 foto full body warna baru, tidak perlu generate ulang utama.
-                      </p>
-                      <div className="flex flex-wrap items-end gap-3">
-                        <div className="w-40">
-                          <Label htmlFor="add-seri-warna">Warna</Label>
-                          <Select
-                            id="add-seri-warna"
-                            value={addSeriWarna}
-                            onChange={(e) => setAddSeriWarna(e.target.value)}
-                          >
-                            <option value="">Pilih warna...</option>
-                            {availableSeriWarna.map((w) => (
-                              <option key={w} value={w}>
-                                {w}
-                              </option>
-                            ))}
-                          </Select>
-                        </div>
-                        <div className="w-28">
-                          <ImageUploadField
-                            label="Full Body"
-                            folder="products"
-                            value={addSeriImage}
-                            onChange={setAddSeriImage}
-                            required
-                          />
-                        </div>
-                        <Button
-                          type="button"
-                          size="sm"
-                          loading={addingSeri}
-                          disabled={!addSeriWarna || !addSeriImage}
-                          onClick={handleAddSeri}
-                        >
-                          <Plus className="h-4 w-4" />
-                          Tambah
-                        </Button>
+                  <div className="mt-4 rounded-lg border border-border bg-surface-2 p-3">
+                    <p className="mb-2 text-xs font-medium text-text">+ Tambah Warna Seri</p>
+                    <p className="mb-3 text-xs text-text-faint">
+                      Reuse foto warna utama, pose, model &amp; background set ini — cukup
+                      upload 1 foto full body warna baru, tidak perlu generate ulang utama. Nama
+                      warna di database cuma saran — ketik manual kalau warna foto yang diupload
+                      beda dari daftar produk.
+                    </p>
+                    <div className="flex flex-wrap items-end gap-3">
+                      <div className="w-40">
+                        <Label htmlFor="add-seri-warna">Warna</Label>
+                        <Input
+                          id="add-seri-warna"
+                          list="add-seri-warna-options"
+                          value={addSeriWarna}
+                          onChange={(e) => setAddSeriWarna(e.target.value)}
+                          placeholder="mis. HIJAU LUMUT"
+                        />
+                        <datalist id="add-seri-warna-options">
+                          {availableSeriWarna.map((w) => (
+                            <option key={w} value={w} />
+                          ))}
+                        </datalist>
                       </div>
+                      <div className="w-28">
+                        <ImageUploadField
+                          label="Full Body"
+                          folder="products"
+                          value={addSeriImage}
+                          onChange={setAddSeriImage}
+                          required
+                        />
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        loading={addingSeri}
+                        disabled={!addSeriWarna.trim() || !addSeriImage}
+                        onClick={handleAddSeri}
+                      >
+                        <Plus className="h-4 w-4" />
+                        Tambah
+                      </Button>
                     </div>
-                  )}
+                  </div>
                 </CardBody>
               </Card>
             </motion.div>

@@ -176,6 +176,7 @@ export default function GeneratePage() {
   // sama, TIAP warna dgn foto flat-lay ASLI sendiri (bukan tebakan AI dari
   // recolor foto utama — itu sempat dicoba, akurasinya diragukan).
   const [seriEntries, setSeriEntries] = useState<SeriEntry[]>([]);
+  const [customSeriWarna, setCustomSeriWarna] = useState("");
 
   const [productImages, setProductImages] = useState<ProductImages>({
     front: null,
@@ -587,20 +588,26 @@ export default function GeneratePage() {
                 {selectedProduct.warna && selectedProduct.warna.length > 0 && (
                   <div>
                     <Label htmlFor="gen-warna">Warna utama (untuk kerudung &amp; heels)</Label>
-                    <Select
+                    <Input
                       id="gen-warna"
+                      list="gen-warna-options"
                       value={productWarna}
                       onChange={(e) => {
                         setProductWarna(e.target.value);
                         setSeriEntries((prev) => prev.filter((entry) => entry.warna !== e.target.value));
                       }}
-                    >
+                      placeholder="mis. HIJAU LUMUT"
+                    />
+                    <datalist id="gen-warna-options">
                       {selectedProduct.warna.map((w) => (
-                        <option key={w} value={w}>
-                          {w}
-                        </option>
+                        <option key={w} value={w} />
                       ))}
-                    </Select>
+                    </datalist>
+                    <FieldHint>
+                      Daftar di database cuma saran — sesuaikan/ketik manual kalau warna foto
+                      Flat-Lay yang diupload beda dari daftar ini. AI pakai teks ini buat cocokkan
+                      warna kerudung/heels dgn foto asli, jadi harus sesuai foto yang dikirim.
+                    </FieldHint>
                   </div>
                 )}
                 {selectedProduct.warna && selectedProduct.warna.length > 1 && (
@@ -628,6 +635,28 @@ export default function GeneratePage() {
                             {w}
                           </button>
                         ))}
+                    </div>
+
+                    <div className="mb-3 flex items-center gap-2">
+                      <Input
+                        value={customSeriWarna}
+                        onChange={(e) => setCustomSeriWarna(e.target.value)}
+                        placeholder="Warna lain di luar database (sesuai foto yang diupload)"
+                        className="flex-1"
+                      />
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={!customSeriWarna.trim() || seriEntries.some((e) => e.warna === customSeriWarna.trim())}
+                        onClick={() => {
+                          addSeriEntry(customSeriWarna.trim());
+                          setCustomSeriWarna("");
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Tambah
+                      </Button>
                     </div>
 
                     {seriEntries.length > 0 && (

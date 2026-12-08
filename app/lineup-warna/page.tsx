@@ -440,13 +440,14 @@ export default function LineupWarnaPage() {
   // "+ Tambah Warna" — attach foto flat-lay ASLI langsung, TIDAK memicu
   // generate AI apa pun (beda dari "Tambah Warna Seri" di History).
   async function handleAddColor() {
-    if (!newColorWarna || !newColorImage) return;
+    const warna = newColorWarna.trim();
+    if (!warna || !newColorImage) return;
     setSavingColor(true);
     try {
       const setId = await ensureSetId();
       if (!setId) return;
-      await saveColorRefs(setId, [...(selectedSet?.lineup_color_refs ?? []), { warna: newColorWarna, image: newColorImage }]);
-      toast.success(`Warna ${newColorWarna} ditambahkan`);
+      await saveColorRefs(setId, [...(selectedSet?.lineup_color_refs ?? []), { warna, image: newColorImage }]);
+      toast.success(`Warna ${warna} ditambahkan`);
       setNewColorWarna("");
       setNewColorImage(null);
       await refreshOne(setId);
@@ -760,28 +761,30 @@ export default function LineupWarnaPage() {
                     duluan sbg tile, tidak lewat sini lagi). Upload flat-lay
                     ASLI langsung, TIDAK memicu generate AI (beda dari
                     "Tambah Warna Seri" di History). */}
-                {availableWarna.length > 0 && colorEntries.length < MAX_TOTAL_COLORS && (
+                {colorEntries.length < MAX_TOTAL_COLORS && (
                   <div className="mt-5 rounded-lg border border-white/[0.08] bg-white/[0.02] p-3">
                     <p className="mb-2 text-xs font-medium text-text">+ Tambah Warna</p>
                     <p className="mb-3 text-xs text-text-faint">
-                      Warna di bawah ini belum ada foto tersimpan sama sekali — upload foto flat-lay
-                      asli warna ini (tidak perlu generate foto model dulu).
+                      Upload foto flat-lay asli warna ini (tidak perlu generate foto model dulu).
+                      Nama warna di database cuma saran — ketik manual kalau warna foto yang
+                      diupload beda dari daftar produk, supaya namanya sesuai warna ASLI di foto,
+                      bukan asal ambil dari database.
                     </p>
                     <div className="flex flex-wrap items-end gap-3">
                       <div className="w-40">
                         <Label htmlFor="new-color-warna">Warna</Label>
-                        <Select
+                        <Input
                           id="new-color-warna"
+                          list="new-color-warna-options"
                           value={newColorWarna}
                           onChange={(e) => setNewColorWarna(e.target.value)}
-                        >
-                          <option value="">Pilih warna...</option>
+                          placeholder="mis. HIJAU LUMUT"
+                        />
+                        <datalist id="new-color-warna-options">
                           {availableWarna.map((w) => (
-                            <option key={w} value={w}>
-                              {w}
-                            </option>
+                            <option key={w} value={w} />
                           ))}
-                        </Select>
+                        </datalist>
                       </div>
                       <div className="w-28">
                         <ImageUploadField
@@ -796,7 +799,7 @@ export default function LineupWarnaPage() {
                         type="button"
                         size="sm"
                         loading={savingColor}
-                        disabled={!newColorWarna || !newColorImage}
+                        disabled={!newColorWarna.trim() || !newColorImage || usedWarna.has(newColorWarna.trim())}
                         onClick={handleAddColor}
                       >
                         <Plus className="h-4 w-4" />
