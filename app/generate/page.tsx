@@ -153,6 +153,7 @@ const ROLE_LABELS: Record<string, string> = {
   utama: "Utama",
   angle: "Angle (Belakang)",
   seri: "Seri Warna",
+  seri_angle: "Seri Warna (Belakang)",
   kolase_gabungan: "Kolase Gabungan (lama)",
   kolase_detail: "Kolase Detail (lama)",
   detail: "Detail (lama)",

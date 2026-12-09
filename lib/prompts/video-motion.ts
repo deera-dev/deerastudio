@@ -62,6 +62,7 @@ const ROLE_MOTION_TEMPLATES: Record<ImageRole, string> = {
   utama: FULL_BODY_MOTION,
   angle: FULL_BODY_MOTION,
   seri: FULL_BODY_MOTION,
+  seri_angle: FULL_BODY_MOTION,
   detail: DETAIL_CLOSEUP_MOTION,
   kolase_gabungan: FULL_BODY_MOTION,
   kolase_detail: DETAIL_CLOSEUP_MOTION,

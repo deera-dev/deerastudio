@@ -67,6 +67,7 @@ const ROLE_LABELS: Record<ImageRole, string> = {
   utama: "Utama",
   angle: "Angle (Belakang)",
   seri: "Seri Warna",
+  seri_angle: "Seri Warna (Belakang)",
   kolase_gabungan: "Kolase Gabungan",
   kolase_detail: "Kolase Detail",
   kolase_warna: "Lineup Warna",
@@ -357,7 +358,10 @@ export default function HistoryPage() {
     if (!selected) return;
     const gen = selected.ai_generations.find((g) => g.id === genId);
     const supportsNote =
-      gen?.image_role === "utama" || gen?.image_role === "angle" || gen?.image_role === "seri";
+      gen?.image_role === "utama" ||
+      gen?.image_role === "angle" ||
+      gen?.image_role === "seri" ||
+      gen?.image_role === "seri_angle";
 
     let note: string | undefined;
     let referenceImageUrls: string[] | undefined;
@@ -855,9 +859,10 @@ export default function HistoryPage() {
                           <div>
                             <div className="text-xs font-medium text-text">
                               {ROLE_LABELS[gen.image_role] ?? gen.image_role}
-                              {gen.image_role === "seri" && gen.variant_warna && (
-                                <span className="text-text-muted"> — {gen.variant_warna}</span>
-                              )}
+                              {(gen.image_role === "seri" || gen.image_role === "seri_angle") &&
+                                gen.variant_warna && (
+                                  <span className="text-text-muted"> — {gen.variant_warna}</span>
+                                )}
                             </div>
                             <div className="text-xs text-text-faint">
                               {gen.status}
