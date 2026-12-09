@@ -32,6 +32,14 @@
 //   generate-set/route.ts. Prompt dikasih flag isColorVariant=true supaya
 //   AI tahu cara membedakan referensi warna vs referensi konstruksi (lihat
 //   klausa 2b di lib/prompts/nano-banana-generate.ts).
+// - role "seri_angle" (BARU Desember 2026, admin: "dibagian tambah warna
+//   seri, gak hanya bagian depan, jadi ngebuat bagian belakang juga") ->
+//   belakang dari sebuah "seri". Diperlakukan SAMA dgn "seri" (isColorVariant,
+//   garmentReferences + foto warna target), TAPI pose & isBackView-nya ikut
+//   "angle" — pose_id baris ini sendiri sudah berisi pose "Pose Belakang"
+//   model (diisi saat dibuat, lihat app/api/generate-set/route.ts &
+//   app/api/generation-sets/[id]/add-seri/route.ts), jadi tidak perlu
+//   fallback ke set.pose_id seperti "seri" depan.
 // - role "kolase_gabungan"/"kolase_detail" (BARU Agustus 2026, "4 foto
 //   tetap", lihat app/api/generate-set/route.ts REVISI #7) -> BUKAN
 //   panggilan AI, cuma disusun ULANG (next/og) dari foto utama/angle yang
@@ -194,7 +202,12 @@ export async function POST(
   await supabase.from("ai_generations").update({ status: "processing" }).eq("id", id);
 
   try {
-    if (gen.image_role === "utama" || gen.image_role === "angle" || gen.image_role === "seri") {
+    if (
+      gen.image_role === "utama" ||
+      gen.image_role === "angle" ||
+      gen.image_role === "seri" ||
+      gen.image_role === "seri_angle"
+    ) {
       // REVISI BESAR — mode REFINE/KOREKSI: admin centang "Kunci Produk" di
       // dialog (components/ui/PromptDialog.tsx), garment/model/background
       // hasil SEBELUMNYA dikunci, TIDAK regenerate ulang dari flat-lay sama
@@ -226,15 +239,23 @@ export async function POST(
       }
 
       const isSeri = gen.image_role === "seri";
+      // REVISI (Desember 2026 — "seri_angle": belakang seri warna, sama
+      // perlakuan isColorVariant/garmentReferences dgn "seri", TAPI pose &
+      // isBackView-nya ikut "angle" — lihat isSeriAny di bawah).
+      const isSeriAngle = gen.image_role === "seri_angle";
+      const isSeriAny = isSeri || isSeriAngle;
       const variantImages = gen.variant_product_images as Record<string, string> | null;
-      if (isSeri && !variantImages?.image) {
+      if (isSeriAny && !variantImages?.image) {
         throw new Error(
           "Baris seri ini tidak punya foto warna (variant_product_images.image) — tidak bisa di-regenerate"
         );
       }
 
-      // Seri selalu pakai pose UTAMA set ini (bukan pose_id sendiri, kolom
-      // itu null utk role seri) — konsisten dgn generate-set/route.ts.
+      // Seri (depan) selalu pakai pose UTAMA set ini (bukan pose_id sendiri,
+      // kolom itu null utk role seri) — konsisten dgn generate-set/route.ts.
+      // seri_angle MENYIMPAN pose_id sendiri (pose "Pose Belakang" milik
+      // model ini, diisi saat baris dibuat) — jadi lewat cabang
+      // `gen.pose_id ?? set.pose_id` seperti "angle", bukan cabang isSeri ini.
       const poseId = isSeri ? set.pose_id : gen.pose_id ?? set.pose_id; // fallback utk baris utama/angle lama sebelum kolom pose_id ada
       const { data: pose } = await supabase
         .from("ai_poses")
@@ -293,7 +314,7 @@ export async function POST(
       // sendiri (referensi warna) — sama seperti generate-set/route.ts.
       // REVISI BESAR — sekarang tiap entri bawa label perannya (lihat
       // collectGarmentReferences di lib/prompts/nano-banana-generate.ts).
-      let garmentReferences = isSeri
+      let garmentReferences = isSeriAny
         ? [
             ...collectGarmentReferences(set.product_images),
             {
@@ -303,10 +324,10 @@ export async function POST(
           ]
         : collectGarmentReferences(set.product_images);
       // REVISI (fidelity, Agustus 2026) — sama seperti generate-set/route.ts:
-      // utk "angle" (back view), foto "Belakang" (kalau ada) dipindah jadi
-      // gambar produk PERTAMA supaya klausa BACK VIEW REFERENCE PRIORITY di
-      // prompt lebih kuat.
-      if (gen.image_role === "angle") {
+      // utk "angle"/"seri_angle" (back view), foto "Belakang" (kalau ada)
+      // dipindah jadi gambar produk PERTAMA supaya klausa BACK VIEW
+      // REFERENCE PRIORITY di prompt lebih kuat.
+      if (gen.image_role === "angle" || isSeriAngle) {
         garmentReferences = prioritizeReference(
           prioritizeReference(garmentReferences, set.product_images.detailBack),
           set.product_images.back
@@ -320,12 +341,13 @@ export async function POST(
         backgroundDescription: background.description,
         backgroundReferenceImageUrl: background.referenceImageUrl,
         sceneReferenceImageUrl,
-        productWarna: isSeri ? gen.variant_warna ?? undefined : set.product_warna ?? undefined,
-        isColorVariant: isSeri,
+        productWarna: isSeriAny ? gen.variant_warna ?? undefined : set.product_warna ?? undefined,
+        isColorVariant: isSeriAny,
         // REVISI #8 — "angle" pakai pose YANG SAMA dgn utama (poseId di atas
         // sudah fallback ke set.pose_id), dibedakan lewat flag ini supaya AI
         // merender ulang scene yang sama dari sisi belakang model.
-        isBackView: gen.image_role === "angle",
+        // "seri_angle" ikut flag ini juga — belakang seri warna.
+        isBackView: gen.image_role === "angle" || isSeriAngle,
         correctionNote: note || undefined,
         // previousResultUrl & correctionReferenceUrls HANYA relevan kalau
         // ada `note` — di buildPrompt() keduanya cuma dijelaskan di dalam

@@ -211,10 +211,26 @@ export interface VideoClipJob {
 // selalu 0. TIDAK unique per set (admin boleh bikin beberapa kolase dgn
 // pasangan foto berbeda-beda) — `pose_id`/`variant_warna`/
 // `variant_product_images` selalu null utk role ini.
+// "seri_angle" (BARU Desember 2026) — admin: "dibagian tambah warna seri,
+// gak hanya bagian depan, jadi ngebuat bagian belakang juga". Dulu tiap
+// warna seri cuma generate SATU foto (full-body DEPAN, role "seri") — admin
+// harus upload 1 foto per warna, tapi hasilnya cuma 1 angle, beda dgn foto
+// warna utama yang dari awal selalu dapat depan ("utama") + belakang
+// ("angle"). Sekarang tiap warna seri OTOMATIS generate sepasang: "seri"
+// (depan, TIDAK berubah) + "seri_angle" (belakang, pakai pose model yang
+// sama ditandai is_back_view, sama seperti "angle" utk foto warna utama).
+// Dipasangkan ke baris "seri" terkait lewat `variant_warna` yang SAMA (1 set
+// bisa punya banyak warna, jadi tidak cukup dibedakan dari generation_set_id
+// saja seperti pasangan utama/angle). `pose_id` terisi pose belakang model
+// (bukan null spt role "seri"), `variant_product_images` SAMA persis dgn
+// baris "seri" pasangannya (foto full-body warna yg sama, dipakai ulang
+// sbg referensi warna saat regenerate — lihat app/api/generation-sets/[id]/
+// add-seri/route.ts & app/api/generations/[id]/regenerate/route.ts).
 export type ImageRole =
   | "utama"
   | "detail"
   | "seri"
+  | "seri_angle"
   | "angle"
   | "kolase_gabungan"
   | "kolase_detail"
@@ -226,9 +242,9 @@ export interface Generation {
   id: string;
   generation_set_id: string;
   image_role: ImageRole;
-  pose_id: string | null; // hanya terisi utk role "utama"/"angle" (VTO independen) — REVISI #8: "angle" simpan pose_id yg SAMA dgn "utama" di set yg sama, dibedakan lewat isBackView saat generate, bukan pose_id berbeda
-  variant_warna: string | null; // hanya terisi utk role "seri" — nama warna varian, mis. "MERAH"
-  variant_product_images: Record<string, string> | null; // hanya terisi utk role "seri" — { image: "<url foto full-body warna itu>" }, dipakai ulang saat regenerate (lihat REVISI hemat-foto)
+  pose_id: string | null; // hanya terisi utk role "utama"/"angle"/"seri_angle" (VTO independen) — REVISI #8: "angle" simpan pose_id yg SAMA dgn "utama" di set yg sama, dibedakan lewat isBackView saat generate, bukan pose_id berbeda. "seri_angle" simpan pose belakang (sama seperti "angle"), role "seri" sendiri tetap null.
+  variant_warna: string | null; // hanya terisi utk role "seri"/"seri_angle" — nama warna varian, mis. "MERAH"; dipakai memasangkan baris "seri" (depan) dgn "seri_angle" (belakang) milik warna yg sama
+  variant_product_images: Record<string, string> | null; // hanya terisi utk role "seri"/"seri_angle" — { image: "<url foto full-body warna itu>" }, dipakai ulang saat regenerate (lihat REVISI hemat-foto) — SAMA persis utk pasangan seri/seri_angle satu warna
   vto_image_url: string | null;
   output_image_url: string | null;
   output_thumb_url?: string | null; // thumbnail JPEG ringan utk grid/list (null utk data lama sebelum backfill)

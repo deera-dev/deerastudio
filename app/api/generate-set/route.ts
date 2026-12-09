@@ -365,7 +365,7 @@ export async function POST(req: NextRequest) {
   // Jalankan Nano Banana Pro penuh untuk 1 pose + 1 set foto produk — dipakai
   // utama, tiap angle, DAN tiap warna seri (beda-beda garmentUrls/variant).
   async function runFullPass(
-    role: "utama" | "angle" | "seri",
+    role: "utama" | "angle" | "seri" | "seri_angle",
     poseId: string,
     poseImageUrl: string,
     garmentReferences: GarmentReference[],
@@ -380,8 +380,10 @@ export async function POST(req: NextRequest) {
     // REVISI #9 — "angle" pakai pose_id BEDA dari utama lagi (backPose, foto
     // referensi ASLI belakang model), isBackView cuma reinforcement teks
     // tambahan di prompt (lihat nano-banana-generate.ts), bukan lagi
-    // satu-satunya sinyal "ini harus jadi foto belakang".
-    const isBackView = role === "angle";
+    // satu-satunya sinyal "ini harus jadi foto belakang". "seri_angle" (BARU
+    // Desember 2026) — pasangan belakang utk tiap warna seri, sama logic.
+    const isBackView = role === "angle" || role === "seri_angle";
+    const isSeriRole = role === "seri" || role === "seri_angle";
     const { data: gen, error: genError } = await supabase
       .from("ai_generations")
       .insert({
@@ -422,7 +424,7 @@ export async function POST(req: NextRequest) {
         productWarna: variantWarna ?? input.productWarna,
         accessoryPromptFragments: accessories.map((a) => a.prompt_fragment),
         seed: sharedSeed,
-        isColorVariant: role === "seri",
+        isColorVariant: isSeriRole,
         isBackView,
       });
       if (sharedSeed === undefined) sharedSeed = result.seed;
@@ -493,20 +495,43 @@ export async function POST(req: NextRequest) {
   // (supaya model/pose konsisten). REVISI #6: garmentUrls = SEMUA foto
   // warna utama (referensi bentuk/tekstur/bordir) + SATU foto full-body
   // warna target itu sendiri (referensi warna) — lihat klausa 2b di
-  // nano-banana-generate.ts utk cara AI membedakan keduanya. ---
+  // nano-banana-generate.ts utk cara AI membedakan keduanya.
+  //
+  // REVISI (Desember 2026 — admin: "dibagian tambah warna seri, gak hanya
+  // bagian depan, jadi ngebuat bagian belakang juga"): tiap warna seri
+  // sekarang generate SEPASANG foto, bukan cuma 1 — "seri" (depan, logic
+  // TIDAK berubah) lalu "seri_angle" (belakang, pakai backPose + garment
+  // references yang diprioritaskan sama persis spt foto ANGLE utama di
+  // atas), supaya tiap warna dapat depan+belakang konsisten dgn foto utama.
+  // ---
   const utamaPoseUrl = posesById.get(input.poseId)!.reference_image_url;
   for (const entry of input.seriEntries) {
+    const colorTargetReference = {
+      url: entry.image,
+      label: `TARGET COLOR FULL-BODY FLAT-LAY ("${entry.warna}") — this is the specific colorway being generated in this photo; use ONLY to determine color/fabric shade, not construction (see clause 2b)`,
+    };
+
     await runFullPass(
       "seri",
       input.poseId,
       utamaPoseUrl,
-      [
-        ...primaryGarmentReferences,
-        {
-          url: entry.image,
-          label: `TARGET COLOR FULL-BODY FLAT-LAY ("${entry.warna}") — this is the specific colorway being generated in this photo; use ONLY to determine color/fabric shade, not construction (see clause 2b)`,
-        },
-      ],
+      [...primaryGarmentReferences, colorTargetReference],
+      entry.warna,
+      { image: entry.image },
+      utamaResultUrl ?? undefined
+    );
+
+    await runFullPass(
+      "seri_angle",
+      backPose.id,
+      backPose.reference_image_url,
+      prioritizeReference(
+        prioritizeReference(
+          [...primaryGarmentReferences, colorTargetReference],
+          input.productImages.detailBack
+        ),
+        input.productImages.back
+      ),
       entry.warna,
       { image: entry.image },
       utamaResultUrl ?? undefined
