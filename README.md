@@ -63,6 +63,11 @@ terkini, arsitektur, keputusan desain): [`docs/PRD-AI-Fashion-Studio.md`](./docs
    - `FAL_KEY` — buat akun di [fal.ai](https://fal.ai/dashboard/keys), isi
      saldo (lihat estimasi biaya di PRD §20 — pantau juga lewat Dashboard
      app ini sendiri setelah jalan, lihat §Cost tracking di bawah)
+   - `FAL_ADMIN_KEY` — opsional, admin key fal.ai bertipe **BILLING**
+     (dashboard fal.ai > Keys). Hanya dipakai `app/api/fal-billing` untuk
+     menampilkan "Sisa kredit" dan "Terpakai bulan ini (fal.ai)" di
+     Dashboard langsung dari tagihan fal.ai (`lib/fal/billing.ts`). Kalau
+     kosong, kartu itu hanya menampilkan petunjuk pemasangan.
    - `CLOUDINARY_CLOUD_NAME` / `CLOUDINARY_API_KEY` / `CLOUDINARY_API_SECRET`
      — akun Cloudinary Deera yang sudah ada (HANYA dipakai saat publish
      final ke katalog, lihat `lib/cloudinary/client.ts`)

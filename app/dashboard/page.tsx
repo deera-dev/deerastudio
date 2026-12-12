@@ -24,6 +24,7 @@ import {
   Banknote,
   CheckCircle2,
   Clapperboard,
+  CreditCard,
   ImageIcon,
   Sparkles,
   UsersRound,
@@ -35,6 +36,7 @@ import { Badge } from "@/components/ui/Badge";
 import { createClient } from "@/lib/supabase/client";
 import { usdToRp, FEATURE_LABELS, type AiCostFeature } from "@/lib/cost-log-shared";
 import type { GenerationSetStatus, ContentPostStatus } from "@/types/database";
+import type { FalBillingSummary } from "@/lib/fal/billing";
 
 // Batas pengambilan riwayat mentah utk hitungan dashboard — cukup besar
 // utk akurat di skala app saat ini (baru berjalan beberapa bulan). Kalau
@@ -85,6 +87,12 @@ type Stats = {
   attention: { label: string; sub: string }[];
   recent: ActivityItem[];
 };
+
+type FalBillingState = FalBillingSummary | { loadError: string } | null;
+
+function formatUsd(usd: number) {
+  return `$${usd.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+}
 
 function startOfMonthISO() {
   const now = new Date();
@@ -143,6 +151,19 @@ const POST_STATUS_TONE: Record<ContentPostStatus, ActivityItem["tone"]> = {
 
 export default function DashboardPage() {
   const [stats, setStats] = useState<Stats | null>(null);
+  const [falBilling, setFalBilling] = useState<FalBillingState>(null);
+
+  useEffect(() => {
+    fetch("/api/fal-billing", { cache: "no-store" })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(typeof data?.error === "string" ? data.error : `HTTP ${res.status}`);
+        setFalBilling(data as FalBillingSummary);
+      })
+      .catch((err: unknown) =>
+        setFalBilling({ loadError: err instanceof Error ? err.message : "Gagal memuat data fal.ai" })
+      );
+  }, []);
 
   useEffect(() => {
     async function load() {
@@ -313,6 +334,8 @@ export default function DashboardPage() {
         ))}
       </div>
 
+      <FalBillingCard state={falBilling} />
+
       <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         <Card>
           <CardHeader className="flex items-center justify-between">
@@ -428,5 +451,71 @@ export default function DashboardPage() {
         </Card>
       </div>
     </AppShell>
+  );
+}
+
+function FalBillingCard({ state }: { state: FalBillingState }) {
+  return (
+    <Card className="mt-4">
+      <CardHeader className="flex items-center justify-between">
+        <CardTitle>Kredit fal.ai</CardTitle>
+        <CreditCard className="h-4 w-4 text-text-faint" />
+      </CardHeader>
+      <CardBody>
+        {!state ? (
+          <p className="text-sm text-text-faint">Memuat...</p>
+        ) : "loadError" in state ? (
+          <p className="text-sm text-danger">Gagal memuat data fal.ai: {state.loadError}</p>
+        ) : !state.configured ? (
+          <p className="text-sm leading-relaxed text-text-muted">
+            Kunci fal.ai untuk membaca saldo belum dipasang. Buat admin key bertipe BILLING di dashboard
+            fal.ai, lalu simpan sebagai environment variable <code className="text-text">FAL_ADMIN_KEY</code>{" "}
+            di Vercel dan deploy ulang.
+          </p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div>
+              <div className="text-sm text-text-muted">Sisa kredit</div>
+              {state.balanceUsd !== null ? (
+                <>
+                  <div className="mt-1 font-display text-3xl font-semibold text-text">
+                    {state.currency && state.currency !== "USD"
+                      ? `${state.balanceUsd.toLocaleString("en-US")} ${state.currency}`
+                      : formatUsd(state.balanceUsd)}
+                  </div>
+                  {(!state.currency || state.currency === "USD") && (
+                    <div className="text-xs text-text-faint">≈ Rp {usdToRp(state.balanceUsd).toLocaleString("id-ID")}</div>
+                  )}
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-danger">{state.balanceError ?? "Tidak tersedia"}</p>
+              )}
+            </div>
+            <div>
+              <div className="text-sm text-text-muted">Terpakai bulan ini (fal.ai)</div>
+              {state.spentThisMonthUsd !== null ? (
+                <>
+                  <div className="mt-1 font-display text-3xl font-semibold text-text">
+                    {formatUsd(state.spentThisMonthUsd)}
+                    {state.spendIncomplete ? "+" : ""}
+                  </div>
+                  <div className="text-xs text-text-faint">
+                    ≈ Rp {usdToRp(state.spentThisMonthUsd).toLocaleString("id-ID")}
+                    {state.spendIncomplete ? " (data terlalu banyak, belum terhitung semua)" : ""}
+                  </div>
+                </>
+              ) : (
+                <p className="mt-1 text-sm text-danger">{state.spendError ?? "Tidak tersedia"}</p>
+              )}
+            </div>
+            <p className="text-xs leading-relaxed text-text-faint sm:col-span-2">
+              Angka ini langsung dari tagihan fal.ai, jadi bisa berbeda dari &quot;Biaya bulan ini&quot; di atas
+              yang masih berupa estimasi aplikasi. Rupiah memakai kurs tetap aplikasi. Pemakaian terbaru bisa
+              muncul beberapa menit kemudian.
+            </p>
+          </div>
+        )}
+      </CardBody>
+    </Card>
   );
 }
