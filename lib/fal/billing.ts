@@ -1,7 +1,7 @@
 // Saldo kredit & pemakaian asli dari fal.ai (Platform API resmi), supaya
 // dashboard tidak hanya bergantung pada estimasi di ai_cost_log.
-// Server-only: dipanggil dari app/api/fal-billing/route.ts. Butuh admin key
-// fal.ai bertipe BILLING (env FAL_ADMIN_KEY), terpisah dari FAL_KEY.
+// Server-only: dipanggil dari app/api/fal-billing/route.ts. Butuh key
+// fal.ai dengan preset BILLING (env FAL_ADMIN_KEY), terpisah dari FAL_KEY.
 // Docs: https://fal.ai/docs/platform-apis/v1/account/billing
 //       https://fal.ai/docs/platform-apis/v1/models/billing-events
 // File ini sengaja tanpa import supaya bisa dites langsung dengan node:test.
@@ -123,7 +123,7 @@ export async function fetchFalSpendSince(
 
 function friendlyError(err: unknown): string {
   if (err instanceof FalApiError && (err.status === 401 || err.status === 403)) {
-    return "Kunci fal.ai ditolak. Pastikan FAL_ADMIN_KEY adalah admin key bertipe BILLING.";
+    return "Kunci fal.ai ditolak. Pastikan FAL_ADMIN_KEY memakai key dengan preset BILLING.";
   }
   if (err instanceof FalApiError && err.status === 429) {
     return "fal.ai sedang membatasi permintaan. Coba lagi sebentar lagi.";

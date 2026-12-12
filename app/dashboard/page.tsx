@@ -468,7 +468,7 @@ function FalBillingCard({ state }: { state: FalBillingState }) {
           <p className="text-sm text-danger">Gagal memuat data fal.ai: {state.loadError}</p>
         ) : !state.configured ? (
           <p className="text-sm leading-relaxed text-text-muted">
-            Kunci fal.ai untuk membaca saldo belum dipasang. Buat admin key bertipe BILLING di dashboard
+            Kunci fal.ai untuk membaca saldo belum dipasang. Buat key dengan preset BILLING di dashboard
             fal.ai, lalu simpan sebagai environment variable <code className="text-text">FAL_ADMIN_KEY</code>{" "}
             di Vercel dan deploy ulang.
           </p>

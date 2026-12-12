@@ -63,8 +63,8 @@ terkini, arsitektur, keputusan desain): [`docs/PRD-AI-Fashion-Studio.md`](./docs
    - `FAL_KEY` — buat akun di [fal.ai](https://fal.ai/dashboard/keys), isi
      saldo (lihat estimasi biaya di PRD §20 — pantau juga lewat Dashboard
      app ini sendiri setelah jalan, lihat §Cost tracking di bawah)
-   - `FAL_ADMIN_KEY` — opsional, admin key fal.ai bertipe **BILLING**
-     (dashboard fal.ai > Keys). Hanya dipakai `app/api/fal-billing` untuk
+   - `FAL_ADMIN_KEY` — opsional, key fal.ai dengan preset **BILLING**
+     (fal.ai > Dashboard > Keys). Hanya dipakai `app/api/fal-billing` untuk
      menampilkan "Sisa kredit" dan "Terpakai bulan ini (fal.ai)" di
      Dashboard langsung dari tagihan fal.ai (`lib/fal/billing.ts`). Kalau
      kosong, kartu itu hanya menampilkan petunjuk pemasangan.
