@@ -87,6 +87,41 @@ const COLLAGE_SOURCE_EXCLUDED_ROLES: ImageRole[] = [
   "kolase_pilihan",
 ];
 
+type ProductPhoto = { url: string; thumb: string; label: string };
+type UngeneratedProduct = { kode: string; nama: string | null; image: string };
+
+function cloudinaryThumb(url: string, width = 240) {
+  return url.includes("/image/upload/")
+    ? url.replace("/image/upload/", `/image/upload/w_${width},c_limit,f_auto,q_auto/`)
+    : url;
+}
+
+function cloudinaryForCollage(url: string) {
+  return url.includes("/image/upload/")
+    ? url.replace("/image/upload/", "/image/upload/w_1600,c_limit,f_jpg,q_90/")
+    : url;
+}
+
+function collectProductPhotos(data: {
+  image?: string | null;
+  detail?: unknown;
+  seri_warna?: string | null;
+} | null): ProductPhoto[] {
+  if (!data) return [];
+  const photos: ProductPhoto[] = [];
+  if (data.image) photos.push({ url: cloudinaryForCollage(data.image), thumb: cloudinaryThumb(data.image), label: "Foto Utama" });
+  if (Array.isArray(data.detail)) {
+    data.detail
+      .filter((u): u is string => typeof u === "string" && u.length > 0)
+      .forEach((u, i) => photos.push({ url: cloudinaryForCollage(u), thumb: cloudinaryThumb(u), label: `Foto Detail ${i + 1}` }));
+  }
+  if (data.seri_warna) {
+    photos.push({ url: cloudinaryForCollage(data.seri_warna), thumb: cloudinaryThumb(data.seri_warna), label: "Foto Seri Warna" });
+  }
+  const seen = new Set<string>();
+  return photos.filter((p) => (seen.has(p.url) ? false : (seen.add(p.url), true)));
+}
+
 function formatDate(iso: string) {
   return new Date(iso).toLocaleString("id-ID", {
     day: "numeric",
@@ -137,6 +172,9 @@ export default function HistoryPage() {
   // satu).
   const [collageShowInfo, setCollageShowInfo] = useState(true);
   const [productSizes, setProductSizes] = useState<string[]>([]);
+  const [productPhotos, setProductPhotos] = useState<ProductPhoto[]>([]);
+  const [ungenerated, setUngenerated] = useState<UngeneratedProduct[]>([]);
+  const [openingKode, setOpeningKode] = useState<string | null>(null);
   // "Pindah Produk" (November 2026) — admin salah masukin kode produk saat
   // generate, fotonya ke-link ke kode yang salah. Dulu satu-satunya cara
   // benerin adalah generate ulang dari nol (boros kredit AI) — sekarang bisa
@@ -193,6 +231,53 @@ export default function HistoryPage() {
     load(search, page);
   }, [search, page]);
 
+  async function loadUngenerated() {
+    const supabase = createClient();
+    const [{ data: products }, { data: setRows }] = await Promise.all([
+      supabase
+        .from("products")
+        .select("kode, nama, image")
+        .not("image", "is", null)
+        .neq("image", "")
+        .order("kode", { ascending: false }),
+      supabase.from("ai_generation_sets").select("product_kode").not("product_kode", "is", null),
+    ]);
+    const withSet = new Set((setRows ?? []).map((r) => r.product_kode as string));
+    setUngenerated(
+      ((products as UngeneratedProduct[] | null) ?? []).filter((p) => !withSet.has(p.kode))
+    );
+  }
+
+  useEffect(() => {
+    loadUngenerated();
+  }, []);
+
+  async function handleOpenProduct(kode: string) {
+    setOpeningKode(kode);
+    try {
+      const res = await fetch("/api/generation-sets/ensure", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productKode: kode }),
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.id) throw new Error(data?.error || "Gagal membuka produk");
+      setUngenerated((prev) => prev.filter((p) => p.kode !== kode));
+      setSelectedId(data.id);
+      if (search === kode && page === 0) {
+        await load(kode, 0);
+      } else {
+        setSearchInput(kode);
+        setSearch(kode);
+        setPage(0);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal membuka produk");
+    } finally {
+      setOpeningKode(null);
+    }
+  }
+
   useEffect(() => {
     (async () => {
       const supabase = createClient();
@@ -220,6 +305,7 @@ export default function HistoryPage() {
     if (!selected || !selected.product_kode) {
       setProductWarnaOptions([]);
       setProductSizes([]);
+      setProductPhotos([]);
       return;
     }
     let cancelled = false;
@@ -227,10 +313,11 @@ export default function HistoryPage() {
       const supabase = createClient();
       const { data } = await supabase
         .from("products")
-        .select("warna, variants")
+        .select("warna, variants, image, detail, seri_warna")
         .eq("kode", selected.product_kode)
         .single();
       if (cancelled) return;
+      setProductPhotos(collectProductPhotos(data));
       setProductWarnaOptions((data?.warna as string[] | null) ?? []);
       const variants = (data?.variants as { size: string }[] | null) ?? [];
       setProductSizes([...new Set(variants.map((v) => v.size).filter(Boolean))]);
@@ -627,6 +714,57 @@ export default function HistoryPage() {
         />
       </div>
 
+      {(() => {
+        const q = searchInput.trim().toLowerCase();
+        const matches = q
+          ? ungenerated.filter(
+              (p) => p.kode.toLowerCase().includes(q) || (p.nama ?? "").toLowerCase().includes(q)
+            )
+          : ungenerated;
+        if (matches.length === 0) return null;
+        return (
+          <div className="mb-4 rounded-lg border border-border bg-surface-2 p-3">
+            <p className="text-xs font-medium text-text">
+              Sudah ada foto, belum pernah digenerate ({matches.length})
+            </p>
+            <p className="mb-2 text-xs text-text-faint">
+              Pilih produk untuk membuat kolase dari foto yang sudah ada di produk itu.
+            </p>
+            <div className="flex gap-2 overflow-x-auto pb-1">
+              {matches.slice(0, 30).map((p) => (
+                <button
+                  key={p.kode}
+                  type="button"
+                  disabled={openingKode !== null}
+                  onClick={() => handleOpenProduct(p.kode)}
+                  className="flex w-20 shrink-0 flex-col items-center gap-1 rounded-md border border-border-strong bg-surface p-1.5 text-left hover:border-gold/60 disabled:opacity-50"
+                  title={p.nama ?? p.kode}
+                >
+                  <div className="h-20 w-full overflow-hidden rounded bg-surface-2">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={cloudinaryThumb(p.image, 160)}
+                      loading="lazy"
+                      decoding="async"
+                      alt={p.kode}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                  <span className="w-full truncate text-center text-[11px] font-medium text-text">
+                    {openingKode === p.kode ? "Membuka..." : p.kode}
+                  </span>
+                </button>
+              ))}
+            </div>
+            {matches.length > 30 && (
+              <p className="mt-1 text-[11px] text-text-faint">
+                Menampilkan 30 dari {matches.length} — ketik kode produk di kolom cari untuk yang lain.
+              </p>
+            )}
+          </div>
+        );
+      })()}
+
       {loading ? (
         <p className="text-sm text-text-faint">Memuat...</p>
       ) : sets.length === 0 ? (
@@ -645,7 +783,11 @@ export default function HistoryPage() {
         <div className="flex flex-col gap-6">
           <div className="flex flex-col gap-2">
             {sets.map((set) => {
-              const utama = set.ai_generations.find((g) => g.image_role === "utama");
+              const utama =
+                set.ai_generations.find((g) => g.image_role === "utama" && g.output_image_url) ??
+                [...set.ai_generations]
+                  .filter((g) => g.status === "completed" && g.output_image_url)
+                  .sort((a, b) => b.created_at.localeCompare(a.created_at))[0];
               return (
                 <button
                   key={set.id}
@@ -904,9 +1046,56 @@ export default function HistoryPage() {
                         </div>
                         <p className="mb-3 text-xs text-text-faint">
                           Pilih tepat 2 foto buat digabung jadi 1 gambar berdampingan — dari
-                          riwayat generate set ini, atau upload foto manual (mis. foto asli dari
-                          HP yang belum pernah di-AI).
+                          riwayat generate set ini, foto yang sudah ada di produk, atau upload
+                          foto manual (mis. foto asli dari HP yang belum pernah di-AI).
                         </p>
+
+                        {productPhotos.length > 0 && (
+                          <div className="mb-3">
+                            <p className="mb-1.5 text-xs font-medium text-text-faint">
+                              Foto di produk
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {productPhotos.map((p) => {
+                                const order = collageUrls.indexOf(p.url);
+                                return (
+                                  <button
+                                    key={p.url}
+                                    type="button"
+                                    onClick={() => toggleCollageUrl(p.url)}
+                                    title={p.label}
+                                    className={cn(
+                                      "relative h-16 w-16 shrink-0 overflow-hidden rounded-md border-2 transition-colors",
+                                      order >= 0
+                                        ? "border-gold"
+                                        : "border-border-strong hover:border-border"
+                                    )}
+                                  >
+                                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                                    <img
+                                      src={p.thumb}
+                                      loading="lazy"
+                                      decoding="async"
+                                      alt={p.label}
+                                      className="h-full w-full object-cover"
+                                    />
+                                    {order >= 0 && (
+                                      <span className="absolute right-1 top-1 flex h-4 w-4 items-center justify-center rounded-full bg-gold text-[10px] font-semibold text-ink">
+                                        {order + 1}
+                                      </span>
+                                    )}
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
+
+                        {collageSourcePhotos.length > 0 && productPhotos.length > 0 && (
+                          <p className="mb-1.5 text-xs font-medium text-text-faint">
+                            Hasil generate
+                          </p>
+                        )}
 
                         {collageSourcePhotos.length > 0 && (
                           <div className="mb-3 flex flex-wrap gap-2">
