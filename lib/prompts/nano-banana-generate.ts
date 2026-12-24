@@ -154,6 +154,14 @@
 //    ubah apa yang diminta di correctionNote (pose/background/ketajaman/dst).
 import { fal, FAL_MODELS } from "../fal/client";
 import { mirrorOutputImage } from "../images/mirror-output";
+import { getBrandPinUrl } from "../brand-pin";
+import {
+  PIN_CLAUSE,
+  REFINE_PIN_NOTE,
+  noExtraLogoClause,
+  pinIntroClause,
+  refineNoLogoClause,
+} from "./brand-pin-clauses";
 
 // --- Referensi produk berlabel (PRODUCT REFERENCE MAP) --------------------
 
@@ -266,6 +274,9 @@ export interface NanoBananaGenerateInput {
   // REFERENCE utk garment (klausa 2), hanya saja ini utk elemen DI
   // BACKGROUND, bukan produk yang dipakai model.
   backgroundReferenceImageUrl?: string;
+  // Foto pin brand DEERA asli (Cloudinary, lihat lib/brand-pin.ts). Kosong =
+  // diambil otomatis di runNanoBananaGenerate; null = sengaja tanpa pin.
+  brandPinReferenceUrl?: string | null;
   // REVISI (admin: "foto depan dan foto belakang itu HARUS berada seperti
   // di tempat yang sama, jangan tiba2 random foto depan di taman bunga, eh
   // foto belakangnya ada di gedung"): backgroundDescription yang SAMA
@@ -364,8 +375,9 @@ function buildPrompt(input: NanoBananaGenerateInput): string {
       input.sceneReferenceImageUrl
         ? " (3) one SCENE REFERENCE image — the already-finished photograph of a DIFFERENT shot from this exact same product photoshoot, showing the real physical location/backdrop/floor/decor and lighting that was already used for it (see clause 5)."
         : "",
+      input.brandPinReferenceUrl ? pinIntroClause(input.sceneReferenceImageUrl ? 4 : 3) : "",
       input.backgroundReferenceImageUrl
-        ? ` (${input.sceneReferenceImageUrl ? "4" : "3"}) one BACKGROUND REFERENCE image, given LAST, after every other image above — this shows the brand's mark, which must appear physically integrated into the backdrop somewhere in the scene (see clause 5), recognizable but not necessarily rendered identically to the reference.`
+        ? ` (${3 + (input.sceneReferenceImageUrl ? 1 : 0) + (input.brandPinReferenceUrl ? 1 : 0)}) one BACKGROUND REFERENCE image, given LAST, after every other image above — this shows the brand's mark, which must appear physically integrated into the backdrop somewhere in the scene (see clause 5), recognizable but not necessarily rendered identically to the reference.`
         : "",
     ].join(""),
     "",
@@ -405,6 +417,8 @@ function buildPrompt(input: NanoBananaGenerateInput): string {
       ? "2c. BACK VIEW REFERENCE PRIORITY (critical): the PRODUCT REFERENCE MAP above marks one image as the BACK FLAT-LAY — that image has the HIGHEST priority for all rear garment construction in this shot. Reproduce its back panel, closure, seams, and any back-facing embroidery/motif exactly. Do not invent a back design by guessing from the front reference, and do not borrow rear garment details from any MODEL REFERENCE image. If no dedicated back-view flat-lay is given, infer the back construction logically from the front/side reference photos (typical construction for this garment type), keeping the same fabric, color, and trims."
       : "",
     "",
+    input.brandPinReferenceUrl ? PIN_CLAUSE : "",
+    "",
     "3. GARMENT CONSTRUCTION: the clothing must behave like a real physical garment on her body — realistic fabric weight, natural draping, folds, wrinkles, and tension appropriate to the fabric shown in the PRODUCT REFERENCE images. Do not paint the garment onto her body. Do not make it tighter than the actual product's cut.",
     "",
     input.isBackView
@@ -433,9 +447,17 @@ function buildPrompt(input: NanoBananaGenerateInput): string {
     "",
     "9. NO HALLUCINATION, NO AESTHETIC UPGRADE: never invent product details not visible in the PRODUCT REFERENCE images — if a detail is hard to reproduce, preserve its visual structure rather than substituting a generic pattern. Do not make the garment prettier, cleaner, more luxurious, more symmetrical, or more fashionable than the real product — commercial accuracy is more important than aesthetic improvement. If the real product has an unusual, imperfect, irregular, asymmetric, or subtle detail, preserve it exactly rather than smoothing it out.",
     "",
+    noExtraLogoClause({
+      hasPin: Boolean(input.brandPinReferenceUrl),
+      hasBackdropMark: Boolean(input.backgroundReferenceImageUrl),
+    }),
+    "",
     input.isBackView
       ? "Before finalizing, verify internally: is this clearly the same model? Does the garment match the PRODUCT REFERENCE (flat-lay) images in color, pattern, embroidery, silhouette, and proportions — as if it is the same physical product, not a redesign? Does it look like a real professional photograph? Does the hijab end AT THE NECK with ZERO fabric on the shoulders or back, and is the ENTIRE back of the garment (including both shoulders) visible — if the hijab in your draft touches the shoulders or covers any garment detail even slightly, redo it shorter (neck-length only) before finalizing, even though the reference photos show a longer hijab. If any product detail conflicts with what the model is wearing in the MODEL REFERENCE images, always prioritize the PRODUCT REFERENCE images."
       : "Before finalizing, verify internally: is this clearly the same model? Does the garment match the PRODUCT REFERENCE (flat-lay) images in color, pattern, embroidery, silhouette, and proportions — as if it is the same physical product, not a redesign? Does it look like a real professional photograph? If any product detail conflicts with what the model is wearing in the MODEL REFERENCE images, always prioritize the PRODUCT REFERENCE images.",
+    input.brandPinReferenceUrl
+      ? "Also verify: if the pin is visible, does it match the PIN REFERENCE exactly (same letters, gold tone, crystal stones, small size, same spot as in the PRODUCT REFERENCE)? Is there no other logo, text, or watermark anywhere?"
+      : "Also verify: is there no logo, text, or watermark anywhere that is not allowed by clause 10?",
     "",
     "Produce ONE final photorealistic image.",
   ]
@@ -448,6 +470,10 @@ export async function runNanoBananaGenerate(
 ): Promise<NanoBananaGenerateResult> {
   const startedAt = Date.now();
   const seed = input.seed ?? Math.floor(Math.random() * 1_000_000_000);
+
+  const brandPinReferenceUrl =
+    input.brandPinReferenceUrl === undefined ? await getBrandPinUrl() : input.brandPinReferenceUrl;
+  input = { ...input, brandPinReferenceUrl };
 
   // BUG FIX (Oktober 2026 — fal.ai: "At most 14 image URLs are allowed",
   // generate gagal 0.07 dtk tanpa sempat jalan): total gambar = pose + foto
@@ -464,7 +490,8 @@ export async function runNanoBananaGenerate(
     (input.previousResultUrl ? 1 : 0) +
     (input.correctionReferenceUrls?.length ?? 0) +
     (input.backgroundReferenceImageUrl ? 1 : 0) +
-    (input.sceneReferenceImageUrl ? 1 : 0);
+    (input.sceneReferenceImageUrl ? 1 : 0) +
+    (input.brandPinReferenceUrl ? 1 : 0);
   const identityAll = input.identityReferenceUrls ?? [];
   let garmentBudget = Math.max(1, MAX_IMAGES - fixedCount - Math.min(identityAll.length, 1));
   garmentBudget = Math.min(garmentBudget, input.garmentReferences.length);
@@ -479,6 +506,7 @@ export async function runNanoBananaGenerate(
     input.poseImageUrl,
     ...(input.identityReferenceUrls ?? []),
     ...input.garmentReferences.map((r) => r.url),
+    ...(input.brandPinReferenceUrl ? [input.brandPinReferenceUrl] : []),
     // Urutan tidak diklaim eksplisit di prompt (previousResultUrl/
     // correctionReferenceUrls dijelaskan lewat KONTEN perannya, bukan posisi
     // — pola yg sama dipakai utk MODEL/PRODUCT REFERENCE di atas).
@@ -534,7 +562,7 @@ export async function runNanoBananaGenerate(
 // saat admin centang "Kunci Produk" di dialog koreksi (components/ui/
 // PromptDialog.tsx) DAN baris yg diregenerate sudah punya output_image_url
 // (selalu ada, krn regenerate cuma jalan di baris yg sudah pernah generate).
-function buildRefinePrompt(note: string, hasReferenceImages: boolean): string {
+function buildRefinePrompt(note: string, hasReferenceImages: boolean, hasPin: boolean): string {
   return [
     "You are an expert photo retoucher making a small, targeted correction to an ALREADY-APPROVED fashion catalog photograph.",
     "",
@@ -547,6 +575,9 @@ function buildRefinePrompt(note: string, hasReferenceImages: boolean): string {
     hasReferenceImages
       ? "Additional CORRECTION REFERENCE image(s) are also provided after the previous generated image — use them ONLY to understand what the correction should look like (e.g. a desired pose, framing, or mood), never as a new source for the garment or the model's identity."
       : "",
+    "",
+    hasPin ? REFINE_PIN_NOTE : "",
+    refineNoLogoClause(hasPin),
     "",
     "If the correction is about pose or body language, change ONLY the pose while keeping the exact same garment, face, and background. If the correction is about the background, change ONLY the background while keeping the model and garment exactly the same. If the correction is about image clarity or sharpness, improve photographic quality without altering any design element. For anything else, apply the correction as narrowly as possible without altering anything the note does not mention.",
     "",
@@ -569,11 +600,20 @@ export async function runNanoBananaRefine(input: {
   // sama sekali di sini — itu inti bedanya dgn runNanoBananaGenerate(),
   // supaya AI tidak punya bahan utk "menggambar ulang" garment dari flat-lay,
   // cuma bisa edit foto yg sudah ada.
-  const imageUrls = [input.previousResultUrl, ...(input.correctionReferenceUrls ?? [])];
+  const pinUrl = await getBrandPinUrl();
+  const imageUrls = [
+    input.previousResultUrl,
+    ...(input.correctionReferenceUrls ?? []),
+    ...(pinUrl ? [pinUrl] : []),
+  ];
 
   const result = await fal.subscribe(FAL_MODELS.NANO_BANANA, {
     input: {
-      prompt: buildRefinePrompt(input.correctionNote, Boolean(input.correctionReferenceUrls?.length)),
+      prompt: buildRefinePrompt(
+        input.correctionNote,
+        Boolean(input.correctionReferenceUrls?.length),
+        Boolean(pinUrl)
+      ),
       image_urls: imageUrls,
       aspect_ratio: "3:4",
       resolution: "2K",
