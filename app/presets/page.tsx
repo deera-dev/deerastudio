@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
-import { Check, ImageIcon, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
+import { BadgeCheck, Check, ImageIcon, Palette, Pencil, Plus, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { AppShell } from "@/components/layout/AppShell";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Input, Label, Select, Textarea, FieldHint } from "@/components/ui/Field";
 import { Badge } from "@/components/ui/Badge";
 import { ImageUploadField } from "@/components/ui/ImageUploadField";
+import { BrandPinPanel } from "@/components/presets/BrandPinPanel";
 import { confirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn } from "@/lib/utils";
 import { createClient } from "@/lib/supabase/client";
@@ -43,7 +44,7 @@ function parseTags(value: string): string[] {
 }
 
 export default function PresetsPage() {
-  const [tab, setTab] = useState<"background" | "accessory">("background");
+  const [tab, setTab] = useState<"background" | "accessory" | "pin">("background");
 
   return (
     <AppShell>
@@ -58,6 +59,7 @@ export default function PresetsPage() {
           [
             { key: "background", label: "Background", icon: Palette },
             { key: "accessory", label: "Aksesoris", icon: ImageIcon },
+            { key: "pin", label: "Pin Brand", icon: BadgeCheck },
           ] as const
         ).map((t) => (
           <button
@@ -80,7 +82,9 @@ export default function PresetsPage() {
         ))}
       </div>
 
-      {tab === "background" ? <BackgroundPresetsSection /> : <AccessoryPresetsSection />}
+      {tab === "background" && <BackgroundPresetsSection />}
+      {tab === "accessory" && <AccessoryPresetsSection />}
+      {tab === "pin" && <BrandPinPanel />}
     </AppShell>
   );
 }
