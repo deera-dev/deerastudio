@@ -94,7 +94,7 @@ export function PromptDialogHost() {
     Array(MAX_REFERENCE_IMAGES).fill(null)
   );
   const [lockGarment, setLockGarment] = useState(false);
-  const [backgroundMode, setBackgroundMode] = useState<"auto" | "preset">("preset");
+  const [backgroundMode, setBackgroundMode] = useState<"auto" | "preset">("auto");
   const [backgroundPresetId, setBackgroundPresetId] = useState("");
 
   useEffect(() => {
@@ -103,7 +103,7 @@ export function PromptDialogHost() {
         setValue("");
         setImageUrls(Array(MAX_REFERENCE_IMAGES).fill(null));
         setLockGarment(false);
-        setBackgroundMode(opts.backgroundPresets?.length ? "preset" : "auto");
+        setBackgroundMode("auto");
         setBackgroundPresetId(
           opts.recommendedBackgroundPresetId ?? opts.backgroundPresets?.[0]?.id ?? ""
         );
