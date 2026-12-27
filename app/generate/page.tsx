@@ -190,6 +190,8 @@ export default function GeneratePage() {
     fullBody: null,
   });
 
+  const [usePin, setUsePin] = useState(false);
+
   const [backgroundMode, setBackgroundMode] = useState<BackgroundMode>("auto");
   const [backgroundPresets, setBackgroundPresets] = useState<BackgroundPresetRow[]>([]);
   const [selectedPresetId, setSelectedPresetId] = useState("");
@@ -334,6 +336,7 @@ export default function GeneratePage() {
             fullBody: productImages.fullBody ?? undefined,
           },
           productWarna: productWarna || undefined,
+          usePin,
           seriEntries: validSeriEntries.map((e) => ({
             warna: e.warna,
             image: e.image,
@@ -774,6 +777,21 @@ export default function GeneratePage() {
                 onChange={(url) => setProductImages((p) => ({ ...p, fullBody: url }))}
               />
             </div>
+            <label className="mt-4 flex cursor-pointer items-start gap-2.5 rounded-lg border border-border-strong bg-surface-2 px-3.5 py-3">
+              <input
+                type="checkbox"
+                checked={usePin}
+                onChange={(e) => setUsePin(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-gold"
+              />
+              <span className="text-sm">
+                <span className="font-medium text-text">Produk ini pakai pin DEERA</span>
+                <span className="mt-0.5 block text-xs text-text-muted">
+                  Centang hanya kalau produk aslinya memakai pin dan pinnya terlihat di foto di atas.
+                  Kalau tidak dicentang, AI tidak menambahkan pin.
+                </span>
+              </span>
+            </label>
           </CardBody>
         </Card>
 

@@ -99,6 +99,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { setUsesPin } from "@/lib/prompts/brand-pin-clauses";
 import {
   runNanoBananaGenerate,
   runNanoBananaRefine,
@@ -221,6 +222,7 @@ export async function POST(
           previousResultUrl: gen.output_image_url,
           correctionNote: note,
           correctionReferenceUrls: referenceImageUrls?.length ? referenceImageUrls : undefined,
+          usePin: setUsesPin(set.product_images),
         });
 
         await supabase
@@ -335,6 +337,7 @@ export async function POST(
       }
 
       const result = await runNanoBananaGenerate({
+        usePin: setUsesPin(set.product_images),
         poseImageUrl: pose!.reference_image_url,
         identityReferenceUrls,
         garmentReferences,

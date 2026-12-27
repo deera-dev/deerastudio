@@ -5,6 +5,7 @@ import {
   noExtraLogoClause,
   pinIntroClause,
   refineNoLogoClause,
+  setUsesPin,
 } from "../lib/prompts/brand-pin-clauses.ts";
 
 test("pinIntroClause memakai nomor urut yang diberikan", () => {
@@ -14,7 +15,8 @@ test("pinIntroClause memakai nomor urut yang diberikan", () => {
 
 test("PIN_CLAUSE melarang pin dipindah, dibesarkan, atau ditambah", () => {
   assert.match(PIN_CLAUSE, /never moves?|never move it/);
-  assert.match(PIN_CLAUSE, /never enlarged/);
+  assert.match(PIN_CLAUSE, /about 5 cm wide/);
+  assert.match(PIN_CLAUSE, /do NOT copy its size/);
   assert.match(PIN_CLAUSE, /do not add one/);
 });
 
@@ -34,5 +36,17 @@ test("noExtraLogoClause menyebut pin dan backdrop hanya bila ada", () => {
 
 test("refineNoLogoClause selalu melarang logo", () => {
   assert.match(refineNoLogoClause(true), /only brand mark allowed is the small pin/);
-  assert.doesNotMatch(refineNoLogoClause(false), /pin/);
+  assert.match(refineNoLogoClause(false), /do not add any pin, brooch, or badge/);
+});
+
+test("noExtraLogoClause tanpa pin melarang AI menambah pin atau bros", () => {
+  assert.match(noExtraLogoClause({ hasPin: false, hasBackdropMark: false }), /Do not add any pin, brooch/);
+  assert.doesNotMatch(noExtraLogoClause({ hasPin: true, hasBackdropMark: false }), /Do not add any pin, brooch/);
+});
+
+test("setUsesPin hanya true kalau usePin === true", () => {
+  assert.equal(setUsesPin({ front: "x", usePin: true }), true);
+  assert.equal(setUsesPin({ front: "x" }), false);
+  assert.equal(setUsesPin({ front: "x", usePin: "true" }), false);
+  assert.equal(setUsesPin(null), false);
 });
