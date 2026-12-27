@@ -451,6 +451,7 @@ function buildPrompt(input: NanoBananaGenerateInput): string {
     noExtraLogoClause({
       hasPin: Boolean(input.brandPinReferenceUrl),
       hasBackdropMark: Boolean(input.backgroundReferenceImageUrl),
+      isBackView: input.isBackView,
     }),
     "",
     input.isBackView
@@ -472,7 +473,7 @@ export async function runNanoBananaGenerate(
   const startedAt = Date.now();
   const seed = input.seed ?? Math.floor(Math.random() * 1_000_000_000);
 
-  const brandPinReferenceUrl = input.usePin ? await getBrandPinUrl() : null;
+  const brandPinReferenceUrl = input.usePin && !input.isBackView ? await getBrandPinUrl() : null;
   input = { ...input, brandPinReferenceUrl };
 
   // BUG FIX (Oktober 2026 — fal.ai: "At most 14 image URLs are allowed",
