@@ -12,6 +12,7 @@ import {
   Plus,
   RefreshCw,
   Search,
+  Trash2,
   UploadCloud,
   X,
 } from "lucide-react";
@@ -147,6 +148,7 @@ export default function HistoryPage() {
   const [totalCount, setTotalCount] = useState(0);
   const [publishing, setPublishing] = useState(false);
   const [regeneratingId, setRegeneratingId] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
   const [optimizing, setOptimizing] = useState(false);
   // Daftar preset background aktif — dipakai utk pilihan Auto/Preset di
   // dialog "Generate Ulang" (lihat promptDialog di handleRegenerate &
@@ -611,11 +613,18 @@ export default function HistoryPage() {
       toast.error("Ada foto seri warna yang belum selesai atau gagal");
       return;
     }
+    if (detail.length > 6) {
+      toast.error(`Foto tambahan ada ${detail.length}, maksimal 6. Hapus dulu yang tidak dipakai.`);
+      return;
+    }
 
+    const republish = Boolean(selected.published_at);
     const ok = await confirmDialog({
-      title: `Publish ke katalog Deera?`,
-      description: `Ini akan menimpa foto produk "${selected.product_kode}" yang tampil publik di katalog Deera. Pastikan hasil sudah dicek dulu.`,
-      confirmLabel: "Ya, publish",
+      title: republish ? "Publish ulang ke katalog Deera?" : "Publish ke katalog Deera?",
+      description: republish
+        ? `Foto produk "${selected.product_kode}" di katalog diganti dengan ${1 + detail.length} foto di set ini. Hasil publish sebelumnya ditimpa, tidak jadi dobel.`
+        : `Ini akan menimpa foto produk "${selected.product_kode}" yang tampil publik di katalog Deera. Pastikan hasil sudah dicek dulu.`,
+      confirmLabel: republish ? "Ya, publish ulang" : "Ya, publish",
       danger: true,
     });
     if (!ok) return;
@@ -635,12 +644,44 @@ export default function HistoryPage() {
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error || "Publish gagal");
-      toast.success(`"${selected.product_kode}" berhasil dipublish ke katalog`);
+      toast.success(
+        republish
+          ? `"${selected.product_kode}" berhasil dipublish ulang ke katalog`
+          : `"${selected.product_kode}" berhasil dipublish ke katalog`
+      );
       await refreshOne(selected.id);
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Publish gagal");
     } finally {
       setPublishing(false);
+    }
+  }
+
+  async function handleDeleteGeneration(genId: string) {
+    if (!selected) return;
+    const gen = selected.ai_generations.find((g) => g.id === genId);
+    if (!gen) return;
+    const label = ROLE_LABELS[gen.image_role] ?? gen.image_role;
+    const ok = await confirmDialog({
+      title: `Hapus foto ${label}?`,
+      description: selected.published_at
+        ? "Foto ini dihapus dari set. Katalog belum berubah sampai kamu tekan Publish Ulang."
+        : "Foto ini dihapus dari set dan tidak bisa dikembalikan.",
+      confirmLabel: "Ya, hapus",
+      danger: true,
+    });
+    if (!ok) return;
+    setDeletingId(genId);
+    try {
+      const res = await fetch(`/api/generations/${genId}`, { method: "DELETE" });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(data?.error || "Gagal hapus foto");
+      toast.success("Foto dihapus");
+      await refreshOne(selected.id);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Gagal hapus foto");
+    } finally {
+      setDeletingId(null);
     }
   }
 
@@ -877,7 +918,7 @@ export default function HistoryPage() {
               <Card>
                 <CardHeader className="flex flex-wrap items-center justify-between gap-3">
                   <CardTitle>{displayLabel(selected)}</CardTitle>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <Badge tone={STATUS_TONE[selected.status]}>{selected.status}</Badge>
                     {!selected.product_kode && <Badge tone="muted">Sampel</Badge>}
                     {/* Publish/Pindah Produk cuma berlaku utk produk katalog asli
@@ -893,10 +934,21 @@ export default function HistoryPage() {
                           Pindah Produk
                         </Button>
                         {selected.published_at ? (
-                          <Badge tone="success">
-                            <CheckCircle2 className="h-3 w-3" />
-                            Published {formatDate(selected.published_at)}
-                          </Badge>
+                          <>
+                            <Badge tone="success">
+                              <CheckCircle2 className="h-3 w-3" />
+                              Published {formatDate(selected.published_at)}
+                            </Badge>
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              loading={publishing}
+                              onClick={handlePublish}
+                            >
+                              <UploadCloud className="h-4 w-4" />
+                              Publish Ulang
+                            </Button>
+                          </>
                         ) : (
                           <Button size="sm" loading={publishing} onClick={handlePublish}>
                             <UploadCloud className="h-4 w-4" />
@@ -1037,6 +1089,19 @@ export default function HistoryPage() {
                                 className={cn("h-3.5 w-3.5", regeneratingId === gen.id && "animate-spin")}
                               />
                             </button>
+                            {gen.image_role !== "utama" &&
+                              gen.status !== "queued" &&
+                              gen.status !== "processing" && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleDeleteGeneration(gen.id)}
+                                  disabled={deletingId === gen.id}
+                                  className="flex h-7 w-7 items-center justify-center rounded-md text-text-faint hover:bg-surface hover:text-danger disabled:opacity-50"
+                                  title="Hapus foto"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              )}
                           </div>
                         </div>
                       </div>
