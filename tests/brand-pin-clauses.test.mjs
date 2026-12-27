@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  BACK_VIEW_NO_PIN_TEXT,
   PIN_CLAUSE,
+  REFINE_PIN_NOTE,
   noExtraLogoClause,
   pinIntroClause,
   refineNoLogoClause,
@@ -49,4 +51,19 @@ test("setUsesPin hanya true kalau usePin === true", () => {
   assert.equal(setUsesPin({ front: "x" }), false);
   assert.equal(setUsesPin({ front: "x", usePin: "true" }), false);
   assert.equal(setUsesPin(null), false);
+});
+
+test("PIN_CLAUSE: pin hanya di depan atau manset, tidak pernah di punggung", () => {
+  assert.match(PIN_CLAUSE, /only ever on the FRONT .* or on a sleeve CUFF, never on the back/);
+});
+
+test("noExtraLogoClause tampak belakang melarang pin di punggung", () => {
+  const back = noExtraLogoClause({ hasPin: false, hasBackdropMark: false, isBackView: true });
+  assert.ok(back.endsWith(BACK_VIEW_NO_PIN_TEXT));
+  const front = noExtraLogoClause({ hasPin: true, hasBackdropMark: false });
+  assert.doesNotMatch(front, /This is a back view/);
+});
+
+test("REFINE_PIN_NOTE menyuruh hapus pin yang ada di punggung", () => {
+  assert.match(REFINE_PIN_NOTE, /shows a pin on the back, remove it/);
 });
