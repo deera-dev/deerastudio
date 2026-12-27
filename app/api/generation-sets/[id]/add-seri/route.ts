@@ -20,6 +20,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { setUsesPin } from "@/lib/prompts/brand-pin-clauses";
 import {
   runNanoBananaGenerate,
   collectGarmentReferences,
@@ -202,6 +203,7 @@ export async function POST(
         accessoryPromptFragments: accessories.map((a) => a.prompt_fragment),
         isColorVariant: true,
         isBackView,
+        usePin: setUsesPin(set.product_images),
       });
 
       addedCost += COST_FULL_PASS;

@@ -274,8 +274,9 @@ export interface NanoBananaGenerateInput {
   // REFERENCE utk garment (klausa 2), hanya saja ini utk elemen DI
   // BACKGROUND, bukan produk yang dipakai model.
   backgroundReferenceImageUrl?: string;
-  // Foto pin brand DEERA asli (Cloudinary, lihat lib/brand-pin.ts). Kosong =
-  // diambil otomatis di runNanoBananaGenerate; null = sengaja tanpa pin.
+  // true hanya kalau admin centang "Produk ini pakai pin" di Generate; foto
+  // pin (lib/brand-pin.ts) baru diambil & dikirim kalau ini true.
+  usePin?: boolean;
   brandPinReferenceUrl?: string | null;
   // REVISI (admin: "foto depan dan foto belakang itu HARUS berada seperti
   // di tempat yang sama, jangan tiba2 random foto depan di taman bunga, eh
@@ -471,8 +472,7 @@ export async function runNanoBananaGenerate(
   const startedAt = Date.now();
   const seed = input.seed ?? Math.floor(Math.random() * 1_000_000_000);
 
-  const brandPinReferenceUrl =
-    input.brandPinReferenceUrl === undefined ? await getBrandPinUrl() : input.brandPinReferenceUrl;
+  const brandPinReferenceUrl = input.usePin ? await getBrandPinUrl() : null;
   input = { ...input, brandPinReferenceUrl };
 
   // BUG FIX (Oktober 2026 — fal.ai: "At most 14 image URLs are allowed",
@@ -592,6 +592,7 @@ export async function runNanoBananaRefine(input: {
   correctionNote: string;
   correctionReferenceUrls?: string[];
   seed?: number;
+  usePin?: boolean;
 }): Promise<NanoBananaGenerateResult> {
   const startedAt = Date.now();
   const seed = input.seed ?? Math.floor(Math.random() * 1_000_000_000);
@@ -600,7 +601,7 @@ export async function runNanoBananaRefine(input: {
   // sama sekali di sini — itu inti bedanya dgn runNanoBananaGenerate(),
   // supaya AI tidak punya bahan utk "menggambar ulang" garment dari flat-lay,
   // cuma bisa edit foto yg sudah ada.
-  const pinUrl = await getBrandPinUrl();
+  const pinUrl = input.usePin ? await getBrandPinUrl() : null;
   const imageUrls = [
     input.previousResultUrl,
     ...(input.correctionReferenceUrls ?? []),

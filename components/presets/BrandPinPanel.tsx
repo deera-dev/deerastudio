@@ -46,9 +46,9 @@ export function BrandPinPanel() {
       </CardHeader>
       <CardBody className="flex flex-col gap-4">
         <FieldHint>
-          Foto pin asli ini ikut dikirim ke AI setiap generate foto produk, supaya bentuk pin di
-          hasil foto sama persis dengan aslinya. AI juga dilarang menambah logo atau tulisan lain.
-          Pakai foto pin saja dengan latar polos.
+          Foto pin asli ini dikirim ke AI hanya kalau di halaman Generate dicentang &quot;Produk ini
+          pakai pin DEERA&quot;, supaya bentuk pin di hasil foto sama dengan aslinya. Pakai foto pin
+          saja dengan latar polos.
         </FieldHint>
         <div className="flex flex-wrap items-center gap-4">
           <div className="flex h-32 w-72 items-center justify-center overflow-hidden rounded-lg border border-border bg-surface-2">

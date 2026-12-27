@@ -218,6 +218,7 @@ const requestSchema = z.object({
   accessoryPresetIds: z.array(z.string().uuid()).default([]),
   productImages: productImagesSchema, // foto warna UTAMA/default — 7 slot lengkap
   productWarna: z.string().optional(), // warna utama yg dipakai di foto utama/angle
+  usePin: z.boolean().default(false), // produk asli pakai pin DEERA -> foto pin ikut dikirim
   // REVISI #6 (final, hemat-foto): "seri" = varian WARNA lain dari produk
   // yang sama. Cukup SATU foto full-body per warna — foto detail/konstruksi
   // lainnya otomatis dipakai ulang dari productImages (warna utama), karena
@@ -342,7 +343,7 @@ export async function POST(req: NextRequest) {
       background_mode: input.backgroundMode,
       background_preset_id: input.backgroundPresetId ?? null,
       accessory_preset_ids: input.accessoryPresetIds,
-      product_images: input.productImages,
+      product_images: { ...input.productImages, usePin: input.usePin },
       product_warna: input.productWarna ?? null,
       status: "processing",
     })
@@ -426,6 +427,7 @@ export async function POST(req: NextRequest) {
         seed: sharedSeed,
         isColorVariant: isSeriRole,
         isBackView,
+        usePin: input.usePin,
       });
       if (sharedSeed === undefined) sharedSeed = result.seed;
 
