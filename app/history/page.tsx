@@ -27,6 +27,7 @@ import { confirmDialog } from "@/components/ui/ConfirmDialog";
 import { showImageLightbox } from "@/components/ui/ImageLightbox";
 import { promptDialog } from "@/components/ui/PromptDialog";
 import { cn } from "@/lib/utils";
+import { setUsesPin } from "@/lib/prompts/brand-pin-clauses";
 import { createClient } from "@/lib/supabase/client";
 import type {
   BackgroundPresetRow,
@@ -157,6 +158,7 @@ export default function HistoryPage() {
   const [productWarnaOptions, setProductWarnaOptions] = useState<string[]>([]);
   const [addSeriWarna, setAddSeriWarna] = useState("");
   const [addSeriImage, setAddSeriImage] = useState<string | null>(null);
+  const [addSeriUsePin, setAddSeriUsePin] = useState(false);
   const [addingSeri, setAddingSeri] = useState(false);
   // REVISI BESAR (Agustus 2026) — fitur "Lineup Warna" pindah jadi halaman
   // baru sendiri (/lineup-warna), bukan lagi tombol di sini. Lihat
@@ -291,6 +293,10 @@ export default function HistoryPage() {
   }, []);
 
   const selected = sets.find((s) => s.id === selectedId) ?? null;
+  const selectedUsesPin = setUsesPin(selected?.product_images);
+  useEffect(() => {
+    setAddSeriUsePin(selectedUsesPin);
+  }, [selectedId, selectedUsesPin]);
 
   // Ambil daftar warna produk ini (products.warna) tiap kali pindah set —
   // dipakai buat dropdown "+ Tambah Warna Seri" di bawah, supaya admin milih
@@ -455,6 +461,7 @@ export default function HistoryPage() {
     let lockGarment = false;
     let backgroundMode: "auto" | "preset" | undefined;
     let backgroundPresetId: string | undefined;
+    let usePin: boolean | undefined;
     if (supportsNote) {
       // Rekomendasi default preset saat admin pilih mode "Preset" di dialog
       // — "Fashion Show Runway" (preset spesial, lihat ai_background_presets)
@@ -471,6 +478,8 @@ export default function HistoryPage() {
         imageLabel: "Foto Referensi Tambahan (opsional, sampai 3)",
         imageHint: "Contoh foto yang menunjukkan maksud perbaikan — bukan pengganti foto produk/model.",
         allowLockGarment: true,
+        allowPin: true,
+        initialUsePin: setUsesPin(selected.product_images),
         backgroundPresets: backgroundPresets.map((p) => ({ id: p.id, name: p.name })),
         recommendedBackgroundPresetId: recommended?.id,
       });
@@ -480,6 +489,7 @@ export default function HistoryPage() {
       lockGarment = result.lockGarment;
       backgroundMode = result.backgroundMode;
       backgroundPresetId = result.backgroundPresetId;
+      usePin = result.usePin;
     }
 
     setRegeneratingId(genId);
@@ -493,6 +503,7 @@ export default function HistoryPage() {
           lockGarment,
           backgroundMode,
           backgroundPresetId,
+          usePin,
         }),
       });
       const data = await res.json().catch(() => null);
@@ -643,6 +654,7 @@ export default function HistoryPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           seriEntries: [{ warna, image: addSeriImage }],
+          usePin: addSeriUsePin,
         }),
       });
       const data = await res.json();
@@ -1270,6 +1282,15 @@ export default function HistoryPage() {
                         Tambah
                       </Button>
                     </div>
+                    <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs text-text-muted">
+                      <input
+                        type="checkbox"
+                        checked={addSeriUsePin}
+                        onChange={(e) => setAddSeriUsePin(e.target.checked)}
+                        className="h-4 w-4 shrink-0 accent-gold"
+                      />
+                      Produk ini pakai pin DEERA
+                    </label>
                   </div>
                 </CardBody>
               </Card>

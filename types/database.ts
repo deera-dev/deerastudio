@@ -102,6 +102,7 @@ export interface GenerationSet {
     detailChest?: string; // legacy — set lama saja, tidak ada upload baru
     detailHem?: string;
     fullBody?: string;
+    usePin?: boolean; // produk asli pakai pin DEERA (lihat lib/brand-pin.ts)
   };
   product_warna: string | null;
   // REVISI BESAR (Agustus 2026 — lihat app/lineup-warna/page.tsx): foto
