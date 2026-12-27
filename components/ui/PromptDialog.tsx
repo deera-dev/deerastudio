@@ -60,6 +60,8 @@ type PromptOptions = {
   allowLockGarment?: boolean;
   lockGarmentLabel?: string;
   lockGarmentHint?: string;
+  allowPin?: boolean;
+  initialUsePin?: boolean;
   // REVISI (admin: mau bisa pilih background Auto/Preset langsung dari
   // dialog "Generate Ulang", bukan cuma ikut background yang tersimpan dari
   // generate-set awal) — opsional, dirender HANYA kalau caller kirim daftar
@@ -76,6 +78,7 @@ export type PromptResult = {
   lockGarment: boolean;
   backgroundMode?: "auto" | "preset";
   backgroundPresetId?: string;
+  usePin?: boolean;
 };
 
 type PromptState = PromptOptions & { resolve: (value: PromptResult | null) => void };
@@ -94,6 +97,7 @@ export function PromptDialogHost() {
     Array(MAX_REFERENCE_IMAGES).fill(null)
   );
   const [lockGarment, setLockGarment] = useState(false);
+  const [usePin, setUsePin] = useState(false);
   const [backgroundMode, setBackgroundMode] = useState<"auto" | "preset">("auto");
   const [backgroundPresetId, setBackgroundPresetId] = useState("");
 
@@ -103,6 +107,7 @@ export function PromptDialogHost() {
         setValue("");
         setImageUrls(Array(MAX_REFERENCE_IMAGES).fill(null));
         setLockGarment(false);
+        setUsePin(Boolean(opts.initialUsePin));
         setBackgroundMode("auto");
         setBackgroundPresetId(
           opts.recommendedBackgroundPresetId ?? opts.backgroundPresets?.[0]?.id ?? ""
@@ -251,6 +256,22 @@ export function PromptDialogHost() {
                   </span>
                 </label>
               )}
+              {state?.allowPin && (
+                <label className="mb-6 flex cursor-pointer items-start gap-2.5 rounded-lg border border-white/[0.1] bg-white/[0.03] px-3.5 py-3">
+                  <input
+                    type="checkbox"
+                    checked={usePin}
+                    onChange={(e) => setUsePin(e.target.checked)}
+                    className="mt-0.5 h-4 w-4 shrink-0 rounded border-white/20 bg-transparent accent-gold"
+                  />
+                  <span>
+                    <span className="block text-sm font-medium text-text">Produk ini pakai pin DEERA</span>
+                    <span className="mt-0.5 block text-xs text-text-faint">
+                      Centang hanya kalau produk aslinya memakai pin. Pilihan ini disimpan untuk set ini.
+                    </span>
+                  </span>
+                </label>
+              )}
               <div className="flex justify-end gap-2">
                 <Button variant="ghost" size="sm" onClick={() => handle(null)}>
                   {state?.cancelLabel ?? "Batal"}
@@ -263,6 +284,7 @@ export function PromptDialogHost() {
                       note: value.trim(),
                       referenceImageUrls: imageUrls.filter((u): u is string => Boolean(u)),
                       lockGarment,
+                      usePin: state?.allowPin ? usePin : undefined,
                       backgroundMode: state?.backgroundPresets?.length ? backgroundMode : undefined,
                       backgroundPresetId:
                         state?.backgroundPresets?.length && backgroundMode === "preset"

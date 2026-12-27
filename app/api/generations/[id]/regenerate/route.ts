@@ -147,6 +147,7 @@ const requestSchema = z.object({
   // "utama"/"angle"/"seri"), diabaikan di mode refine (lockGarment+note).
   backgroundMode: z.enum(["auto", "preset"]).optional(),
   backgroundPresetId: z.string().uuid().optional(),
+  usePin: z.boolean().optional(),
 });
 
 const DETAIL_FOCUS_AREAS = [
@@ -176,6 +177,7 @@ export async function POST(
   const lockGarment = parsedBody.success ? parsedBody.data.lockGarment : false;
   const backgroundModeOverride = parsedBody.success ? parsedBody.data.backgroundMode : undefined;
   const backgroundPresetIdOverride = parsedBody.success ? parsedBody.data.backgroundPresetId : undefined;
+  const usePinOverride = parsedBody.success ? parsedBody.data.usePin : undefined;
   const supabase = await createClient();
 
   const { data: gen, error: genError } = await supabase
@@ -200,6 +202,14 @@ export async function POST(
     lineup_color_order: string[];
   };
 
+  const usePin = usePinOverride ?? setUsesPin(set.product_images);
+  if (usePinOverride !== undefined && usePinOverride !== setUsesPin(set.product_images)) {
+    await supabase
+      .from("ai_generation_sets")
+      .update({ product_images: { ...set.product_images, usePin: usePinOverride } })
+      .eq("id", set.id);
+  }
+
   await supabase.from("ai_generations").update({ status: "processing" }).eq("id", id);
 
   try {
@@ -222,7 +232,7 @@ export async function POST(
           previousResultUrl: gen.output_image_url,
           correctionNote: note,
           correctionReferenceUrls: referenceImageUrls?.length ? referenceImageUrls : undefined,
-          usePin: setUsesPin(set.product_images),
+          usePin,
         });
 
         await supabase
@@ -337,7 +347,7 @@ export async function POST(
       }
 
       const result = await runNanoBananaGenerate({
-        usePin: setUsesPin(set.product_images),
+        usePin,
         poseImageUrl: pose!.reference_image_url,
         identityReferenceUrls,
         garmentReferences,

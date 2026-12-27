@@ -51,6 +51,7 @@ const requestSchema = z.object({
     .array(z.object({ warna: z.string(), image: z.string().url() }))
     .min(1)
     .max(6),
+  usePin: z.boolean().optional(),
 });
 
 // Sama seperti generate-set/route.ts & regenerate/route.ts.
@@ -91,6 +92,13 @@ export async function POST(
     return NextResponse.json({ error: "Generation set tidak ditemukan" }, { status: 404 });
   }
   const set = setRaw as SetShape;
+  const usePin = body.data.usePin ?? setUsesPin(set.product_images);
+  if (body.data.usePin !== undefined && body.data.usePin !== setUsesPin(set.product_images)) {
+    await supabase
+      .from("ai_generation_sets")
+      .update({ product_images: { ...set.product_images, usePin: body.data.usePin } })
+      .eq("id", set.id);
+  }
 
   const primaryGarmentReferences = collectGarmentReferences(set.product_images);
   if (primaryGarmentReferences.length === 0) {
@@ -203,7 +211,7 @@ export async function POST(
         accessoryPromptFragments: accessories.map((a) => a.prompt_fragment),
         isColorVariant: true,
         isBackView,
-        usePin: setUsesPin(set.product_images),
+        usePin,
       });
 
       addedCost += COST_FULL_PASS;
