@@ -8,6 +8,7 @@
 // Cloudinary + merge warna_images.
 import { uploadPublishedImage, slugifyWarna } from "@/lib/cloudinary/client";
 import type { createClient, createServiceRoleClient } from "@/lib/supabase/server";
+import { mergeWarnaImages, type WarnaImages } from "@/lib/publish/warnaImages";
 
 type SupabaseServerClient = Awaited<ReturnType<typeof createClient>>;
 type ServiceRoleClient = ReturnType<typeof createServiceRoleClient>;
@@ -73,21 +74,29 @@ export async function publishGenerationSet(
     })
   );
 
-  // Merge ke warna_images yang sudah ada di products (bukan overwrite total)
-  // supaya publish satu-dua warna baru tidak menghapus warna lain yang sudah
-  // pernah dipublish sebelumnya.
-  let mergedWarnaImages: Record<string, { image: string }> | null = null;
-  if (seriUploads.length > 0) {
+  // Merge ke warna_images yang sudah ada (bukan overwrite total). Publish
+  // ulang menimpa warna yang sama, dan warna yang dulu dipublish set ini
+  // tapi fotonya sudah dihapus ikut dibuang (lihat mergeWarnaImages).
+  const { data: setRow } = await supabase
+    .from("ai_generation_sets")
+    .select("published_image_urls")
+    .eq("id", setId)
+    .single();
+  const previousFromSet =
+    (setRow?.published_image_urls as { warna_images?: Record<string, string> } | null)?.warna_images ?? null;
+
+  let mergedWarnaImages: WarnaImages | null = null;
+  if (seriUploads.length > 0 || (previousFromSet && Object.keys(previousFromSet).length > 0)) {
     const { data: existingProduct } = await service
       .from("products")
       .select("warna_images")
       .eq("kode", productKode)
       .single();
-    const existing = (existingProduct?.warna_images as Record<string, { image: string }> | null) ?? {};
-    mergedWarnaImages = { ...existing };
-    for (const u of seriUploads) {
-      mergedWarnaImages[u.warna] = { image: u.url };
-    }
+    mergedWarnaImages = mergeWarnaImages(
+      existingProduct?.warna_images as WarnaImages | null,
+      previousFromSet,
+      seriUploads
+    );
   }
 
   // NOTE: ini OVERWRITE data live products.image/detail (dan merge warna_images)
